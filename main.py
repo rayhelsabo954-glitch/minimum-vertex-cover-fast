@@ -10,6 +10,7 @@
 # Python int bitmask, a greedy colouring of the complement bounds how many
 # more vertices any branch can add, and branches that cannot beat the best
 # clique found are pruned. Cover size = N - (independent set size).
+# Revision: hot-loop locals in expand() avoid repeated global/list lookups.
 import os
 import sys
 
@@ -62,6 +63,8 @@ def alpha(adj, n):
         full = (1 << n) - 1
         cadj = [full & ~adj[v] & ~BIT[v] for v in range(n)]
         best = [taken]
+        cadj_local = cadj
+        bit_local = BIT
 
         def expand(p, depth):
             # Greedy colouring of p in the complement graph; order packs
@@ -78,21 +81,21 @@ def alpha(adj, n):
                     v = l.bit_length() - 1
                     order.append(v | c)
                     q &= ~l
-                    avail &= ~l & ~cadj[v]
+                    avail &= ~l & ~cadj_local[v]
             b = best[0]
             for i in range(len(order) - 1, -1, -1):
                 x = order[i]
                 if depth + (x >> 6) <= b:
                     return
                 v = x & 63
-                new_p = p & cadj[v]
+                new_p = p & cadj_local[v]
                 if new_p:
                     expand(new_p, depth + 1)
                     b = best[0]
                 elif depth + 1 > b:
                     b = depth + 1
                     best[0] = b
-                p &= ~BIT[v]
+                p &= ~bit_local[v]
 
         expand(mask, taken)
         total += best[0]
@@ -106,6 +109,9 @@ def solve(data):
     for _ in range(t):
         n = next(it)
         m = next(it)
+        if m == 0:
+            out.append("0")
+            continue
         adj = [0] * n
         for _ in range(m):
             u = next(it)
